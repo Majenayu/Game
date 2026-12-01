@@ -10,6 +10,11 @@ import './refs';
 import './lobby';
 import { profile } from './save';
 import { H, W, click, input } from './ui';
+import { installRoad } from '../road/road';
+import { installRanked } from '../ranked/ranked';
+// Champion Road (gemini/road) and online Ranked (gemini/ranked) replace the picture pages and wrap the result page
+installRoad();
+installRanked();
 
 const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
 const g = canvas.getContext('2d')!;

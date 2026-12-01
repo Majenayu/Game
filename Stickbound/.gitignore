@@ -13,3 +13,4 @@ docs/videos/raw
 # Never part of the game build (ALLOW_AI_BACKGROUND_IMAGES = NO). Screenshots and part-scan previews are not kept.
 gemini/**/shots/
 gemini/characters/*/parts/_scan.png
+server/data/

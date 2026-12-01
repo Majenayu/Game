@@ -80,3 +80,21 @@ The owner's autonomous build directive says: never ask, pick the best option, lo
 - Time arena: the back middle gear is mostly hidden behind the front one, so a turning copy of its own pixels would bring the hidden half into view. Both middle gears are drawn from one clean fifth of the front gear (5 spokes, 15 teeth), with its light evened out and the back one shaded to the back gear's colour. At frame 0 they therefore differ slightly from the painted ones. The corner gears stay painted and are only redrawn while they kick, which kept the arena at 60 fps.
 - Trial Ground: the 9 Trial heroes and Lightning stay on their own lab engines (Lightning's slim rig and moves are kept as they are); both labs share one arena registry (gemini/stages/engine/registry.ts) and one backdrop drawer (engine/backdrop.ts), and their hero lists link to each other keeping the arena. Rejected: porting Lightning into the Trial lab now (a rewrite of his moves and rig).
 - gemini/ is now in the repo except screenshots and part-scan previews, so the sorted characters/ and extra/ pictures are shared. They stay dev resources: ALLOW_AI_BACKGROUND_IMAGES = NO still holds for the game build.
+
+## D-road1: Champion Road as a standalone module
+
+- Lives in gemini/road/ and plugs into gemini/screens with installRoad() (replaces pages.road, wraps pages.victory). No file in gemini/screens is edited, so it can be merged or dropped in one step.
+- 8 districts x 5 champions + Null = 41, matching the 40 + Null in src/content/champions.ts. Level = position + 1, so levels rise strictly; a boss level bonus was rejected because it broke that.
+- Chest contents are fixed and shown on the card before the fight (no loot boxes). Rematches pay the match reward only.
+- Null copies the first element on the BEATS wheel that beats the player's hero.
+- Progress count reuses profile.road; road-only fields (titles, ending, story seen, pending fight) are kept in localStorage ek.road until the next save version.
+
+## D-ranked1: Online Ranked 1v1
+- 1v1, each side a squad of 2 with tag swap, best of 3 (GDD). Lives in gemini/ranked/ and plugs in with installRanked(); a Node WebSocket server in server/ (deployed by the owner on Render).
+- Netcode: lockstep with input delay over a relay. Delay = ceil(avgRTT/2 / 16.7 ms) + 1, clamped 2..9. State hash every 60 ticks; mismatch = no contest. Rejected: rollback (too much work now), an authoritative server simulation (higher hosting cost).
+- Determinism: fight.ts gets a seeded mulberry32 simRandom(); damage rolls and effect seeds use it, sparks and floaters stay on Math.random (looks only). Each round reseeds with seed + round*7919.
+- Online stats use rankedLv (level 50 about 15% stronger than level 1, see D9).
+- Rating: Elo K = 32, start 1000 (save.ts default changed from 750). Tiers Bronze 0, Silver 1100, Gold 1250, Platinum 1400, Diamond 1550, Champion 1700; divisions 50 wide. The server owns the rating; claimed ratings of new players are capped at 1250; a result counts only when both clients agree.
+- Seasons are UTC months (season 1 = 2026-11). New season: rating halfway back to 1000, coins 100 + 120 x tier if played. No loot boxes.
+- No opponent after 8 s: Practice vs Bot is offered (nearest AI rival, marked AI, reduced rewards, no rating change). AI rivals on the board are always marked AI.
+- CrazyGames: user token verified against the CrazyGames JWKS when GAME_ID is set, otherwise guests; rooms, invite links, join listener and instant multiplayer for friend rooms (unranked).

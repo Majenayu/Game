@@ -1,0 +1,16 @@
+{
+  "name": "elementick-ranked-server",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Elementick online ranked: matchmaking, friend rooms and a lockstep input relay (studio: majen)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "ws": "8.18.3"
+  }
+}

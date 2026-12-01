@@ -64,3 +64,11 @@ already kept in `characters/` or `stages/`; those copies were removed, as was `a
 | earth | Gemini_Generated_Image_bf0oa0bf0oa0bf0o.png |
 | leaf | Gemini_Generated_Image_yjevtiyjevtiyjev.png |
 | light, gravity, time | Gemini_Generated_Image_nyu90nnyu90nnyu9.png, (1), (2) |
+
+## road/
+
+Champion Road, standalone on top of screens/. See road/README.md for the champion table, rewards and merge steps. Open /gemini/road/.
+
+
+## ranked/
+Ranked 1v1 online, standalone on top of screens/. Needs the server in Stickbound/server. See ranked/README.md and server/README.md. Open /gemini/ranked/.

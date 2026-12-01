@@ -101,3 +101,16 @@ Pushed: `9e29c8d` and the final docs/media commit after it. Published to Pages: 
 - Done: every hero in every arena. The 9 Trial heroes play in all 11 picture arenas (effects, sounds, music) or the training stadium (?el=<hero>&arena=<folder or stadium>, default the hero's own arena). Lightning keeps his own lab engine; picking him opens gemini/stages/<arena>/, whose Hero list leads back in the same arena.
 - gemini/ sorted: characters/<hero>/ (reference sheet, parts sheet, cut parts; Lightning's kit and body parts), stages/ (arenas), trial/ (the Trial Ground code), extra/ (every other picture, for later phases). 20 exact duplicate pictures removed. Where every original went: gemini/README.md and docs/reference-art/INVENTORY.md.
 - Checked: typecheck, unit tests, trial check.mjs (all 9 pass), ground.mjs all (108 hero x arena pages, no page errors, 48 to 62 fps headless), Lightning check.mjs and arenashots.
+
+## Champion Road (gemini/road/)
+
+Standalone Champion Road built on the gemini/screens app, laid out after gemini/extra/champion-road-map.png: 8 districts x 5 champions plus Null (41 fights), rising levels (Lv 1 to 40, Null 45) and AI (0.70 to 1.15), first-win bonuses, one fixed-content chest per boss, story scenes and a two-way ending. Map, cards, results, story and ending screens are drawn in code. 10 unit tests, tsc clean, 14 screenshots with no page errors. Open http://localhost:5190/gemini/road/. Merge steps are in gemini/road/README.md.
+
+
+- Champion Road map redesigned to match `gemini/extra/champion-road-map.png`: neon city, large lit/dim islands, energy roads, medallion portraits for the next fights, gold NEXT pedestal, three-tile reward panel, separate BATTLE button, island-picture district tiles. Road tests 10/10, screenshots in `gemini/road/shots/`.
+## Ranked 1v1 online (gemini/ranked/, server/)
+Ranked page drawn after rank-ladder.png with live ladder, season timer and leaderboard; Find Match (online, rating-based pairing), Friend Room (code/invite, rematch), Practice vs Bot (8 s fallback). Node WebSocket server with lockstep relay, sync check, Elo ratings, seasons, CrazyGames token check and rate limits. Shared edits: seeded RNG in fight.ts/moves.ts, NetLink in nav.ts, tiers in save.ts, online hooks in play.ts. Checked: tsc clean, 22 unit tests (server 12, ranked 10), two-window end-to-end test (shots.mjs, 20 screenshots, same HP on both windows at the same tick, no page errors). Deploy steps in server/README.md; merge step (installRanked() in screens/main.ts) in gemini/ranked/README.md. Dev server now on port 5390 because Windows reserves 5133-5332.
+
+## Merged into the main app
+
+Champion Road (gemini/road) and online Ranked (gemini/ranked) are installed by gemini/screens/main.ts (installRoad, installRanked), so the lobby's PLAY, Champion Road and Ranked Ladder tiles and the quest GO buttons open them. gemini/road/ and gemini/ranked/ still open on their own pages. Online Ranked needs the server (cd server && npm start, port 8787); offline it shows AI rivals and Practice.

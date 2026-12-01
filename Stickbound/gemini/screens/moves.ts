@@ -9,7 +9,7 @@
 import type { Clip, Hit, Status } from '../trial/anims';
 import { boulder, bubble, clockRing, flames, flare, gearFx, glow, iceSpike, lotus, projectile, rockSpike, streak, swirl, vineLine, wave, wavy, well, type FxCol, type ProjKind } from '../trial/fx';
 import { drawBolt, drawFlare, drawPillar, drawStormCloud, type Theme } from '../stages/engine/fx';
-import type { Hero, Target, World } from './fight';
+import { simRandom, type Hero, type Target, type World } from './fight';
 import type { El } from './save';
 import type { G } from './ui';
 
@@ -49,7 +49,8 @@ export interface Ghost { x: number; feet: number; facing: 1 | -1; pose: Hero['sh
 
 const rgb = (t: string, a = 1) => `rgba(${t},${a})`;
 const WHITE: FxCol = { glow: '200,220,255', mid: '240,248,255', core: '255,255,255' };
-const rnd = Math.random;
+/** the fight's seeded stream (fight.ts), so online fights run the same on both machines */
+const rnd = (): number => simRandom();
 const LAB_S = 0.74;
 const qOf = (h: Hero) => h.scale / LAB_S;
 const SHAPES: Record<El, Shape> = { fire: 'ember', water: 'drop', ice: 'shard', wind: 'leaf', earth: 'dust', leaf: 'petal', light: 'line', gravity: 'line', time: 'line', lightning: 'line' };

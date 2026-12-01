@@ -1,0 +1,16 @@
+# Render Blueprint for the Elementick online server. Render reads render.yaml from the repo root,
+# so to use it as a Blueprint copy it there; otherwise follow the manual steps in README.md.
+services:
+  - type: web
+    name: elementick-online
+    runtime: node
+    plan: free
+    rootDir: Stickbound/server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: GAME_ID
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false

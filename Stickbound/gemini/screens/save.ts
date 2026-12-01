@@ -61,7 +61,7 @@ const fresh = (): Profile => ({
   embers: 0,
   xp: 0,
   level: 1,
-  rp: 750,
+  rp: 1000,
   streak: 0,
   wins: 0,
   road: 0,
@@ -222,8 +222,17 @@ export function addXp(n: number): boolean {
 }
 export const TIERS = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'champion'] as const;
 export type Tier = (typeof TIERS)[number];
+/** lowest rating of each tier (GDD: Elo, Bronze 0, Silver 1100, Gold 1250, Platinum 1400, Diamond 1550, Champion 1700) */
+export const TIER_MIN = [0, 1100, 1250, 1400, 1550, 1700];
+/**
+ * The tier and division (3 lowest, 1 highest; Champion has none: 0) of a rating. Silver to Diamond split their 150
+ * points into three divisions of 50; Bronze is III below 1000, II from 1000, I from 1050.
+ */
 export function tierOf(rp: number): { tier: Tier; div: number } {
-  const i = Math.max(0, Math.min(5, Math.floor((rp - 750) / 300)));
-  const div = 3 - Math.min(2, Math.floor((((rp - 750) % 300) + 300) % 300 / 100));
+  let i = 0;
+  while (i < 5 && rp >= TIER_MIN[i + 1]) i++;
+  if (i === 5) return { tier: TIERS[5], div: 0 };
+  const from = i === 0 ? 950 : TIER_MIN[i];
+  const div = 3 - Math.max(0, Math.min(2, Math.floor((rp - from) / 50)));
   return { tier: TIERS[i], div };
 }

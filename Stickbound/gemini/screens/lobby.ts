@@ -762,8 +762,8 @@ function questGo(q: QuestDef): void {
   pop = null;
   if (q.id === 'zombie') return nav.go('zombie');
   if (q.id === 'train') return match('training', dummyFor(profile.hero), 'Sparring Dummy', 1, profile.hero);
-  if (q.id === 'road') return nav.go('road');
-  roadBattle();
+  // every fight quest opens the Champion Road map (gemini/road), whose BATTLE starts the next champion
+  nav.go('road');
 }
 function questsPopup(g: G, t: number): void {
   const X = 318;

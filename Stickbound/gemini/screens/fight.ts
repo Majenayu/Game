@@ -107,6 +107,22 @@ export interface World {
   /** called when a hero lands a hit (combo counters, score) */
   onHit?: (by: Hero, dmg: number, t: Target) => void;
 }
+// ---------------------------------------------------------------- the fight's own random numbers
+// Everything that changes the fight (damage rolls, power placements in moves.ts) draws from this seeded stream, so
+// two machines that seed it the same and get the same inputs run the same fight (online, gemini/ranked/net.ts).
+// Sparks and floating numbers are looks only and keep Math.random.
+let simSeed = (Math.random() * 0x7fffffff) >>> 0;
+export function seedSim(seed: number): void {
+  simSeed = seed >>> 0;
+}
+/** mulberry32: a number in [0, 1) */
+export function simRandom(): number {
+  simSeed = (simSeed + 0x6d2b79f5) >>> 0;
+  let x = simSeed;
+  x = Math.imul(x ^ (x >>> 15), x | 1);
+  x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+  return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+}
 export function makeWorld(ground: number, left: number, right: number, targets: () => Target[]): World {
   return { ground, left, right, frame: 0, hitstop: 0, shake: 0, dim: 0, flash: 0, effects: [], floaters: [], sparks: [], targets, mv: newMoveFx() };
 }
@@ -442,7 +458,7 @@ export class Hero implements Target {
         if (this.hitDone.has(key)) continue;
         if (!overlap(hb, t.box())) continue;
         this.hitDone.add(key);
-        const dmg = Math.round(h.dmg * 10 * this.st[1] * (0.9 + Math.random() * 0.2));
+        const dmg = Math.round(h.dmg * 10 * this.st[1] * (0.9 + simRandom() * 0.2));
         // the clips give lift as an upward speed (negative); hurt() takes it as a positive launch
         const got = this.land(w, t, dmg, Math.abs(h.kb), Math.max(0, -h.lift), h.stun, hb.x + hb.w / 2, hb.y + hb.h / 2, h.fx === 'big');
         if (got > 0 && h.status && t instanceof Hero) {
@@ -498,7 +514,7 @@ export function nearestFoe(w: World, h: { x: number; team: number }): Target | n
   return best;
 }
 export function effect(kind: Effect['kind'], el: Effect['el'], x: number, y: number, vx: number, vy: number, life: number, r: number, dmg: number, owner: { id: number; team: number; facing?: number } | null, hitAt: number): Effect {
-  return { kind, el, x, y, vx, vy, life, max: life, r, dmg, team: owner?.team ?? 9, owner: owner?.id ?? 0, hitAt, done: new Set(), trail: [], seed: Math.floor(Math.random() * 1e6), dir: Math.sign(vx) || owner?.facing || 1 };
+  return { kind, el, x, y, vx, vy, life, max: life, r, dmg, team: owner?.team ?? 9, owner: owner?.id ?? 0, hitAt, done: new Set(), trail: [], seed: Math.floor(simRandom() * 1e6), dir: Math.sign(vx) || owner?.facing || 1 };
 }
 
 // ---------------------------------------------------------------- world step and draw
@@ -534,7 +550,7 @@ export function stepWorld(w: World, heroes: Hero[]): void {
       if (!overlap(hb, t.box())) continue;
       e.done.add(t.id);
       const owner = heroes.find((h) => h.id === e.owner);
-      const dmg = Math.round(e.dmg * (owner ? owner.st[2] : 1) * (0.9 + Math.random() * 0.2));
+      const dmg = Math.round(e.dmg * (owner ? owner.st[2] : 1) * (0.9 + simRandom() * 0.2));
       const big = e.kind === 'burst' || e.kind === 'boom';
       if (owner) owner.land(w, t, dmg, big ? 16 : 10, big ? 12 : 4, 24, t.x, hb.y + hb.h / 2, big);
       else {

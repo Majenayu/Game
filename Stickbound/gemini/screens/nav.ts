@@ -1,5 +1,6 @@
 /** Screen registry and navigation (?page=<name> in the address bar, so every screen has its own link). */
 import { ELS, profile, type El } from './save';
+import type { Keys } from './fight';
 import type { G } from './ui';
 
 export type PageName =
@@ -27,6 +28,37 @@ export interface Match {
   mode: 'road' | 'ranked' | 'local' | 'quick' | 'training' | 'tutorial';
   /** arena element (gemini/stages/<el>arena); default: the opponent's */
   arena?: El;
+  /** an online match (gemini/ranked): the other side's keys come over the network */
+  net?: NetLink;
+  /** Ranked's Practice Match vs Bot: clearly a bot, reduced XP, no rating change */
+  practice?: boolean;
+}
+/** one side of an online match: lead and partner, each with its level and class */
+export interface NetSquad {
+  lead: El;
+  mate: El;
+  lv: [number, number];
+  cls: [string | null, string | null];
+}
+/**
+ * An online match, lockstep: both machines run the same fight from the same seed and the same keys, so only keys
+ * travel. The fight asks for each tick's keys and waits (does not step) while the other side's have not arrived.
+ */
+export interface NetLink {
+  /** the side this machine plays: 1 on the left, 2 on the right */
+  side: 1 | 2;
+  ranked: boolean;
+  seed: number;
+  names: [string, string];
+  squads: [NetSquad, NetSquad];
+  /** this tick's keys of side 1 and side 2, or null to wait; `hash` is the fight state (desync check) */
+  tick(local: Keys, hash: () => string): [Keys, Keys] | null;
+  /** the match ended on this machine; returns the expected rating change shown until the server confirms */
+  finish(winner: 1 | 2): number | undefined;
+  /** Escape during the fight */
+  escape(): void;
+  /** drawn over the fight: connection state and the forfeit button */
+  overlay(g: G, t: number): void;
 }
 /** first element after `from` in the element order (skipping `step - 1`) that is not in `avoid` */
 function pickEl(from: El, step: number, avoid: El[]): El {
@@ -42,6 +74,7 @@ function pickEl(from: El, step: number, avoid: El[]): El {
  * the sparring dummy fights alone. Opponents get a fixed partner from their element, so a fight is the same each time.
  */
 export function matesOf(m: Match): [El | null, El | null] {
+  if (m.net) return [m.net.squads[0].mate, m.net.squads[1].mate];
   const solo = m.mode === 'tutorial' || m.mode === 'training';
   let a: El | null = m.mode === 'tutorial' ? null : profile.partner;
   if (a === m.p1) a = null;
