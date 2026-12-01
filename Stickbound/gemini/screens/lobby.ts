@@ -12,10 +12,10 @@ import { sample } from '../trial/anims';
 import { clipsOf, kitOf, heroStats, CLASS_LIST, CLASSES, NAMES, drawHero, heroShadow, stillPose, type Still } from './heroes';
 import { loadIcons } from './icons';
 import { arenaPicture, colourAt, loadArenaPicture, patch } from './hudref';
-import { Hero, drawEffects, drawFloaters, makeWorld, noKeys, stepWorld, type World } from './fight';
+import { Hero, TYPE_CHART, TYPE_STRONG, TYPE_WEAK, drawEffects, drawFloaters, makeWorld, noKeys, stepWorld, typeEdge, weakTo, type World } from './fight';
 import { matesOf, nav, pages, type Match } from './nav';
 import { S, drawPicture, drawSpots, drawToast, go, loadRef, ref, say, topRight, type Spot } from './refs';
-import { ELS, STREAK_REWARDS, claimQuest, dailyClaim, profile, questProgress, questReady, questsToClaim, save, streakState, tierOf, todaysQuests, xpNeed, type El, type QuestDef } from './save';
+import { ELS, HERO_PRICE, STREAK_REWARDS, buyHero, claimQuest, grantHero, ownsHero, dailyClaim, profile, questProgress, questReady, questsToClaim, save, streakState, tierOf, todaysQuests, xpNeed, type El, type QuestDef } from './save';
 import { cyanButton, goldButton, hover, neon, panel, region, ring } from './ui';
 import { C, H, W, bar, chamfer, rrect, text, type G } from './ui';
 
@@ -218,16 +218,28 @@ const statsOf = (el: El): number[] => heroStats(el, heroLv(el), classOf(el));
 let pick: El = 'fire';
 const partnerMode = () => nav.name === 'partner';
 const starterMode = () => nav.name === 'starter';
-/** after the partner pick the roster is view only */
+/** after the partner pick the roster is the shop and squad builder: unlock heroes with coins, change the squad */
 const viewOnly = () => !starterMode() && !partnerMode() && !!profile.partner;
 const inSquad = (el: El) => el === profile.hero || el === profile.partner;
+const locked = (el: El) => viewOnly() && !ownsHero(el);
+/** a hero's type matchups, in words */
+const typeLine = (el: El) => `Strong vs ${TYPE_CHART[el].map((e) => NAMES[e]).join(', ')} · Weak vs ${weakTo(el).map((e) => NAMES[e]).join(', ')}`;
+/** the hero waiting for a second tap on UNLOCK (a purchase always takes two taps) */
+let buying: El | null = null;
+/** what the button under the stage does for the picked hero */
+type Action = 'unlock' | 'squad' | 'leader' | 'lead';
+function action(el: El): Action {
+  if (!ownsHero(el)) return 'unlock';
+  if (el === profile.hero) return 'lead';
+  return el === profile.partner ? 'leader' : 'squad';
+}
 function choose(): void {
   if (starterMode()) {
     profile.hero = pick;
     profile.partner = null;
     profile.squad = [pick];
     profile.registered = true;
-    save();
+    grantHero(pick);
     startTutorial();
     return;
   }
@@ -235,21 +247,52 @@ function choose(): void {
     if (pick === profile.hero) return say(`${NAMES[pick]} already leads your squad. Pick another hero.`);
     profile.partner = pick;
     profile.squad = [profile.hero, pick];
-    save();
+    grantHero(pick);
     say(`Squad ready: ${NAMES[profile.hero]} and ${NAMES[pick]}. Welcome, ${profile.name}!`, 240);
     nav.go('lobby');
     return;
   }
-  say(inSquad(pick) ? `${NAMES[pick]} is in your squad` : `${NAMES[pick]} is locked. View only for now.`);
+  const a = action(pick);
+  if (a === 'unlock') {
+    const price = HERO_PRICE[pick];
+    if (profile.coins < price) {
+      buying = null;
+      return say(`${NAMES[pick]} costs ${fmt(price)} coins. You have ${fmt(profile.coins)}: win fights and claim rewards to earn more.`, 220);
+    }
+    if (buying !== pick) {
+      buying = pick;
+      return say(`Tap UNLOCK again to spend ${fmt(price)} coins on ${NAMES[pick]}`, 220);
+    }
+    buying = null;
+    if (buyHero(pick)) say(`${NAMES[pick]} unlocked! Tap TO SQUAD to fight with them.`, 220);
+    return;
+  }
+  if (a === 'squad') {
+    const out = profile.partner;
+    profile.partner = pick;
+    profile.squad = [profile.hero, pick];
+    save();
+    return say(`${NAMES[pick]} joins ${NAMES[profile.hero]}${out ? `. ${NAMES[out]} goes to the bench.` : ''}`, 200);
+  }
+  if (a === 'leader') {
+    const old = profile.hero;
+    profile.hero = pick;
+    profile.partner = old;
+    profile.squad = [pick, old];
+    save();
+    return say(`${NAMES[pick]} now leads, with ${NAMES[old]} as partner`, 200);
+  }
+  say(`${NAMES[pick]} leads your squad`);
 }
 const rosterSpots = (): Spot[] => [
   S(28, 18, 125, 42, () => (starterMode() ? nav.go('register') : partnerMode() && !profile.partner ? say('Pick a partner first, then press SELECT') : nav.go('lobby'))),
   ...CARDS.map(([x, y, el]) =>
     S(x, y, CW, CH, () => {
       if (partnerMode() && el === profile.hero) return say(`${NAMES[el]} already leads your squad. Pick a partner.`);
+      if (pick !== el) buying = null;
       pick = el;
       showT = 0;
-      say(`${NAMES[el]} · ${cap(el)} · ${classOf(el)}`);
+      say(`${NAMES[el]} · ${cap(el)} · ${typeLine(el)}${locked(el) ? ` · ${fmt(HERO_PRICE[el])} coins` : ''}`, 220);
     }, {
       on: () => el === pick,
       off: () => false,
@@ -258,6 +301,7 @@ const rosterSpots = (): Spot[] => [
   S(686, 655, 210, 72, choose),
   ...CLASS_LIST.map((c, i) =>
     S(1009 + i * 104, 210, 104, 36, () => {
+      if (locked(pick)) return say(`Unlock ${NAMES[pick]} first to change their class`);
       if (c === CLASSES[pick]) delete profile.cls[pick];
       else profile.cls[pick] = c;
       save();
@@ -291,11 +335,11 @@ function card(g: G, x: number, y: number, el: El, t: number, i: number): void {
     const c = clipsOf(el).victory;
     const f = 30 + ((t + i * 23) % 60);
     drawHero(g, el, { pose: sample(c, f), face: 'attack', x: ix + iw / 2 + 4, feet: iy + ih + 34, scale: 0.4, t, aura: 0.25 });
-    const locked = viewOnly() && !inSquad(el);
+    const shut = locked(el);
     // the leader, while a partner is picked: shown bright, with a gold band at the foot instead of the level box
     const lead = partnerMode() && el === profile.hero;
-    if (locked) {
-      g.fillStyle = 'rgba(2,6,15,0.55)';
+    if (shut) {
+      g.fillStyle = 'rgba(2,6,15,0.6)';
       g.fillRect(ix, iy, iw, ih);
     }
     if (lead) {
@@ -305,12 +349,23 @@ function card(g: G, x: number, y: number, el: El, t: number, i: number): void {
       g.fillStyle = gb;
       g.fillRect(ix, iy + ih - 30, iw, 30);
       text(g, `LEADER · Lv ${heroLv(el)}`, ix + iw / 2, iy + ih - 14, { size: 16, align: 'center', weight: 800, col: '#2a1400', max: iw - 8 });
+    } else if (shut) {
+      // a locked hero shows its price where the level would be
+      g.fillStyle = 'rgba(2,6,15,0.8)';
+      g.fillRect(ix, iy + ih - 32, iw, 32);
+      coin(g, ix + 18, iy + ih - 16, 10);
+      text(g, fmt(HERO_PRICE[el]), ix + iw - 6, iy + ih - 15, { size: 20, align: 'right', weight: 800, col: profile.coins >= HERO_PRICE[el] ? '#ffe08a' : '#a08a6a' });
     } else {
       g.fillStyle = 'rgba(2,6,15,0.7)';
       g.fillRect(ix + iw - 64, iy + ih - 32, 64, 32);
       text(g, `Lv ${heroLv(el)}`, ix + iw - 6, iy + ih - 15, { size: 21, align: 'right', weight: 800 });
+      if (viewOnly() && inSquad(el)) {
+        g.fillStyle = el === profile.hero ? '#d89a1a' : '#1a8fb0';
+        g.fillRect(ix, iy + ih - 32, 40, 32);
+        text(g, el === profile.hero ? 'L' : 'P', ix + 20, iy + ih - 15, { size: 20, align: 'center', weight: 900, col: '#ffffff' });
+      }
     }
-    if (locked) lock(g, ix + iw - 16, iy + 18, 12);
+    if (shut) lock(g, ix + iw - 16, iy + 18, 12);
   }
   g.restore();
   elementIcon(g, el, x + 24, y + 26, 13);
@@ -498,22 +553,36 @@ function stageShow(el: El, tick = false): { w: World; h: Hero } {
   patch(g, P, 1228, 616, 102, 104, 1232, 612);
   // SELECT: works in the starter and partner steps; afterwards the roster is view only
   if (viewOnly()) {
+    // the button under the stage: UNLOCK (coins), TO SQUAD, MAKE LEADER, or LEADER (nothing to do)
+    const a = action(pick);
+    const price = HERO_PRICE[pick];
+    const can = a !== 'lead' && (a !== 'unlock' || profile.coins >= price);
     inpaint(g, P, 678, 646, 226, 90);
     chamfer(g, 692, 660, 196, 62, 10);
-    g.fillStyle = 'rgba(14,30,56,0.94)';
+    if (can) {
+      const gr = g.createLinearGradient(0, 660, 0, 722);
+      gr.addColorStop(0, a === 'unlock' ? (buying === pick ? '#ffb04a' : '#ffe27a') : '#5fe8ff');
+      gr.addColorStop(1, a === 'unlock' ? '#d8801a' : '#1a8fb0');
+      g.fillStyle = gr;
+    } else g.fillStyle = 'rgba(14,30,56,0.94)';
     g.fill();
-    g.strokeStyle = 'rgba(120,170,220,0.6)';
+    g.strokeStyle = can ? '#ffffff' : 'rgba(120,170,220,0.6)';
     g.lineWidth = 2;
     g.stroke();
-    lock(g, 714, 690, 12);
-    text(g, inSquad(pick) ? 'IN SQUAD' : 'VIEW ONLY', 806, 692, { size: 24, align: 'center', weight: 800, col: '#9fb8d8' });
+    const ink = can ? (a === 'unlock' ? '#2a1400' : '#02202a') : '#9fb8d8';
+    if (a === 'unlock') {
+      lock(g, 716, 690, 11);
+      text(g, buying === pick ? 'CONFIRM' : 'UNLOCK', 812, 678, { size: 24, align: 'center', weight: 900, col: ink });
+      coin(g, 770, 704, 9);
+      text(g, fmt(price), 784, 705, { size: 18, weight: 800, col: ink });
+    } else text(g, a === 'squad' ? 'TO SQUAD' : a === 'leader' ? 'MAKE LEADER' : 'LEADER', 790, 692, { size: 24, align: 'center', weight: 900, col: ink, max: 180 });
   }
   // top bar
   topBar(g, P, { xp: [804, 26, 138, 20], rank: [1012, 25, 88, 26], coins: [1168, 22, 100, 28] });
   xpExtras(g, 767.5, 39, 802, 54, 120);
   if (starterMode()) text(g, 'STEP 2 OF 3 · PICK YOUR FIRST HERO, THEN SELECT', 172, 82, { size: 17, weight: 800, col: '#ffd24a', stroke: '#02060f', sw: 4, spacing: 1 });
   if (partnerMode()) text(g, 'STEP 3 OF 3 · PICK A PARTNER, THEN SELECT', 172, 82, { size: 17, weight: 800, col: '#ffd24a', stroke: '#02060f', sw: 4, spacing: 1 });
-  if (viewOnly()) text(g, 'VIEW ONLY · TAP A HERO TO SEE THEM · TAP A CLASS TO SWITCH', 172, 82, { size: 17, weight: 800, col: '#9fd8ff', stroke: '#02060f', sw: 4, spacing: 1 });
+  if (viewOnly()) text(g, 'TAP A HERO · UNLOCK HEROES WITH COINS · BUILD YOUR SQUAD OF TWO', 172, 82, { size: 17, weight: 800, col: '#9fd8ff', stroke: '#02060f', sw: 4, spacing: 1 });
   drawSpots(g, rosterSpots());
   // the message sits under the stage, between the cards and the panel, so it covers no card or name
   drawToast(g, 590, 790, 380);
@@ -524,6 +593,7 @@ const rosterPage = (title: string) => ({
   load: () => Promise.all([loadRef('hero-roster'), loadRef('fight-hud'), loadIcons()]).then(() => undefined),
   enter() {
     showT = 0;
+    buying = null;
     pick = nav.name === 'partner' ? (profile.partner ?? (profile.hero === 'water' ? 'lightning' : 'water')) : profile.hero;
     if (nav.name === 'starter') say(`Hi ${profile.name}! Pick the one hero you start with`, 300);
     if (nav.name === 'partner') say(`Tutorial done! Pick a partner hero to fight beside ${NAMES[profile.hero]}`, 300);
@@ -968,6 +1038,19 @@ pages.versus = {
       label(g, P, 1086, 696, 84, 26, 1078, 690, NAMES[mb], { size: 20 });
       elementCoin(g, mb, 1196, 708, 19);
     }
+    // type advantage between the two leaders (TYPE_CHART in fight.ts)
+    const edge = typeEdge(m.p1, m.p2);
+    const tl =
+      edge > 0
+        ? `${m.p1.toUpperCase()} BEATS ${m.p2.toUpperCase()} · HITS +${Math.round((TYPE_STRONG - 1) * 100)}% · TAKES ${Math.round((TYPE_WEAK - 1) * 100)}%`
+        : edge < 0
+          ? `${m.p2.toUpperCase()} BEATS ${m.p1.toUpperCase()} · HITS +${Math.round((TYPE_STRONG - 1) * 100)}% · TAKES ${Math.round((TYPE_WEAK - 1) * 100)}%`
+          : 'EVEN MATCHUP';
+    chamfer(g, W / 2 - 230, 506, 460, 38, 10);
+    g.fillStyle = 'rgba(4,10,24,0.88)';
+    g.fill();
+    neon(g, edge > 0 ? '#7dff9a' : edge < 0 ? '#ff6a5a' : 'rgba(150,200,240,0.8)', 2, 10);
+    text(g, tl, W / 2, 526, { size: 19, align: 'center', weight: 800, col: edge > 0 ? '#aaffbb' : edge < 0 ? '#ffb0a0' : '#cfe4ff', max: 440 });
     const left = Math.max(0, Math.ceil((210 - vsT) / 60));
     text(g, `FIGHT IN ${left}  ·  TAP TO START`, W / 2, 742, { size: 20, align: 'center', col: '#eaf6ff', stroke: '#02060f', sw: 4 });
     drawSpots(g, [S(0, 0, W, H, go('fight'))]);

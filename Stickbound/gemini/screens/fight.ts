@@ -166,6 +166,35 @@ export const SC = 0.62;
 const COMBO = ['jab', 'cross', 'kick', 'rising'];
 /** MP the ultimate costs (MP max is 100) */
 export const MP_ULT = 80;
+/**
+ * Type advantage. The ten elements form two rings of five; in each ring an element beats the next two and loses to
+ * the two before it, so every element is strong against 2, weak against 2 and even with the other 5 (no element is
+ * better overall). Nature ring: fire > ice, leaf; ice > leaf, water; leaf > water, wind; water > wind, fire;
+ * wind > fire, ice. Force ring: gravity > light, time; light > time, earth; time > earth, lightning;
+ * earth > lightning, gravity; lightning > gravity, light. A strong hit deals 120%, a weak hit 85%.
+ */
+export const TYPE_CHART: Record<El, [El, El]> = {
+  fire: ['ice', 'leaf'],
+  ice: ['leaf', 'water'],
+  leaf: ['water', 'wind'],
+  water: ['wind', 'fire'],
+  wind: ['fire', 'ice'],
+  gravity: ['light', 'time'],
+  light: ['time', 'earth'],
+  time: ['earth', 'lightning'],
+  earth: ['lightning', 'gravity'],
+  lightning: ['gravity', 'light'],
+};
+export const TYPE_STRONG = 1.2;
+export const TYPE_WEAK = 0.85;
+/** 1 when `att` beats `def`, -1 when `def` beats `att`, else 0 */
+export function typeEdge(att: El, def: El): number {
+  if (TYPE_CHART[att].includes(def)) return 1;
+  if (TYPE_CHART[def].includes(att)) return -1;
+  return 0;
+}
+/** the elements that beat `el` */
+export const weakTo = (el: El): El[] => (Object.keys(TYPE_CHART) as El[]).filter((e) => TYPE_CHART[e].includes(el));
 /** MP a power costs in a fight: half the lab value, in steps of 5, at least 10 */
 export function powerCost(mp: number): number {
   return Math.max(10, Math.round(mp / 10) * 5);
@@ -469,6 +498,9 @@ export class Hero implements Target {
     });
   }
   land(w: World, t: Target, dmg: number, kb: number, lift: number, stun: number, x: number, y: number, big: boolean): number {
+    // type advantage (TYPE_CHART): only between heroes, never against zombies
+    const edge = t instanceof Hero ? typeEdge(this.el, t.el) : 0;
+    if (edge) dmg = Math.max(1, Math.round(dmg * (edge > 0 ? TYPE_STRONG : TYPE_WEAK)));
     const got = t.hurt(dmg, kb, lift, this.x, stun, w);
     if (got <= 0) return 0;
     this.mp = Math.min(100, this.mp + 3 * this.st[4]);
@@ -476,7 +508,8 @@ export class Hero implements Target {
     this.chainTimer = 70;
     w.hitstop = Math.max(w.hitstop, big ? 6 : 3);
     if (big) w.shake = Math.max(w.shake, 10);
-    floater(w, x, y - 20, `-${got}`, '#ffb43a', big ? 40 : 32);
+    // strong hits show a red "!" number, weak hits a grey-blue one
+    floater(w, x, y - 20, edge > 0 ? `-${got}!` : `-${got}`, edge > 0 ? '#ff4a2a' : edge < 0 ? '#9fb4d0' : '#ffb43a', big || edge > 0 ? 40 : 32);
     sparks(w, x, y, big ? 16 : 9, `rgb(${this.kit.fx.mid})`);
     blip(big ? 'big' : 'hit');
     w.onHit?.(this, got, t);

@@ -10,8 +10,8 @@
 import { backArrow, check, coin, elementIcon, flame, gearIcon, lock, rankBadge, xpStar } from '../screens/art';
 import { fmt } from '../screens/common';
 import { NAMES, drawHero, heroShadow, loadHeroes, stillPose } from '../screens/heroes';
-import { nav, pages, type Page } from '../screens/nav';
-import { addXp, profile, questCount, rollDay, save, xpNeed, type El } from '../screens/save';
+import { myHeroes, nav, pages, type Page } from '../screens/nav';
+import { addXp, grantHero, profile, questCount, rollDay, save, xpNeed, type El } from '../screens/save';
 import { C, H, W, bar, chamfer, cyanButton, goldButton, goldGrad, input, neon, panel, pill, region, ring, text, type G } from '../screens/ui';
 import { background, traffic } from '../road/mapart';
 import { cgInstant, cgInviteCode, cgOnJoin, cgPlay, cgStart, cgUser, inviteLink } from './cg';
@@ -110,7 +110,7 @@ function onEnd(e: EndMsg, l: Link): void {
       questCount('win');
     } else if (!nc) profile.streak = 0;
     profile.coins += coins;
-    const levelUp = xp > 0 ? addXp(xp) : (save(), false);
+    const levelUp = xp > 0 ? addXp(xp, myHeroes(nav.match)) : (save(), false);
     nav.result = { winner: (nc || won ? me : 3 - me) as 1 | 2, mode: nav.match.mode, xp, coins, levelUp, rp: e.ranked && e.reason !== 'lost' ? e.delta[i] : undefined };
     if (nav.name === 'fight' || nav.name === 'ranked' || nav.name === 'victory') nav.go('victory');
   }
@@ -778,6 +778,9 @@ function quickStart(): void {
   profile.name = profile.name || cgUser()?.username || 'Player';
   profile.hero = profile.hero || 'fire';
   profile.partner = profile.partner && profile.partner !== profile.hero ? profile.partner : profile.hero === 'water' ? 'fire' : 'water';
+  profile.squad = [profile.hero, profile.partner];
+  grantHero(profile.hero);
+  grantHero(profile.partner);
   profile.registered = true;
   save();
 }

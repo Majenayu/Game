@@ -11,7 +11,7 @@ import { drawArena, drawCut, drawStage, loadHudRefs, patch, pauseMusic, startMus
 import { resumeFlags } from './refs';
 import { Hero, MP_ULT, blip, drawEffects, drawFloaters, floater, heroAI, makeWorld, noKeys, seedSim, sparks, stepWorld, type Keys, type World } from './fight';
 import { NAMES, drawHero, stillPose } from './heroes';
-import { matesOf, nav, pages, type NetSquad, type PageName } from './nav';
+import { matesOf, myHeroes, nav, pages, type NetSquad, type PageName } from './nav';
 import { addXp, profile, questBest, questCount, rollDay, save, type El } from './save';
 import { C, H, W, bar, chamfer, cyanButton, goldButton, input, neon, panel, region, text, type G } from './ui';
 import { newZGame, stepZGame, type ZGame } from './zmode';
@@ -211,7 +211,7 @@ function finishMatch(f: FightState): void {
   }
   profile.wins += won ? 1 : 0;
   profile.coins += coins;
-  const levelUp = addXp(xp);
+  const levelUp = addXp(xp, myHeroes(m));
   save();
   nav.result = { winner, mode: m.mode, xp, coins, levelUp, rp };
   nav.go('victory');
@@ -586,7 +586,7 @@ pages.zombie = {
       profile.best = Math.max(profile.best, Z.score);
       rollDay();
       questCount('zombie');
-      const up = addXp(xp);
+      const up = addXp(xp, [profile.hero]);
       save();
       nav.result = { winner: 2, mode: 'quick', xp, coins, levelUp: up, score: Z.score, wave: Z.wave };
     }

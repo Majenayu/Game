@@ -6,7 +6,7 @@
 import { loadHeroes } from './heroes';
 import { nav, pages, type PageName } from './nav';
 import './play';
-import './refs';
+import { say } from './refs';
 import './lobby';
 import './results';
 import { profile } from './save';
@@ -52,6 +52,8 @@ nav.go = (name: PageName) => {
   history.replaceState(null, '', `?${params.toString()}`);
   document.title = `Elementick · ${page.title}`;
   input.held.clear();
+  // fight pages draw no messages, so an old lobby message would wait and pop up on the result pages
+  if (name === 'fight' || name === 'zombie') say('', 0);
   if (name !== current) pages[current]?.leave?.(name);
   const els = page.heroes?.() ?? [];
   void Promise.all([loadHeroes(els), page.load?.()]).then(() => {

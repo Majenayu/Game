@@ -10,7 +10,7 @@ import { CLASSES, NAMES, heroStats } from './heroes';
 import { icon, loadIcons } from './icons';
 import { inpaint, label, stand, topBar, veil } from './lobby';
 import { nav, pages, type Page } from './nav';
-import { S, drawPicture, drawSpots, drawToast, go, loadRef, resumeFlags, topRight, type Spot } from './refs';
+import { S, drawPicture, drawSpots, drawToast, go, loadRef, resumeFlags, say, topRight, type Spot } from './refs';
 import { lastLevelUp, profile, questsToClaim, save, tierOf, todaysQuests, xpNeed } from './save';
 import { C, H, W, bar, chamfer, input, neon, text, type G } from './ui';
 
@@ -85,36 +85,55 @@ const LV_STATS: Array<[number, string]> = [
   [0, 'VITALITY'],
   [2, 'SPIRIT'],
 ];
+/** which hero of the last level-up is shown (CONTINUE steps through them) */
+let luAt = 0;
+function luNext(): void {
+  if (luAt < lastLevelUp.heroes.length - 1) luAt++;
+  else nav.go('lobby');
+}
 pages.levelup = {
   title: 'Level Up',
-  heroes: () => [lastLevelUp.to > 1 ? lastLevelUp.hero : profile.hero],
+  heroes: () => [profile.hero, ...lastLevelUp.heroes.map((h) => h.hero)],
   load: () => Promise.all([loadRef('level-up-popup'), loadIcons()]).then(() => undefined),
-  key: (e) => (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space' ? nav.go('lobby') : undefined),
+  enter: () => (luAt = 0),
+  key: (e) => (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space' ? luNext() : undefined),
   draw(g, t) {
     const P = 'level-up-popup';
-    const L = lastLevelUp.to > 1 ? lastLevelUp : { from: profile.level - 1, to: profile.level, hero: profile.hero, heroFrom: Math.max(1, heroLv() - 1), heroTo: heroLv() };
+    const list = lastLevelUp.heroes;
+    const cur = list[Math.min(luAt, list.length - 1)];
+    const el = cur?.hero ?? profile.hero;
+    const playerUp = lastLevelUp.to > lastLevelUp.from;
     drawPicture(g, P);
     // the hero that grew, in place of the painted one
-    if (L.hero !== 'fire') veil(g, P, 335, 360, 215, 250);
-    stand(g, L.hero, 335, 578, 1.18, t, 'victory');
-    // the new level in the badge
+    if (el !== 'fire') veil(g, P, 335, 360, 215, 250);
+    stand(g, el, 335, 578, 1.18, t, 'victory');
+    // the badge: the hero's new level (or the player's, when only the player levelled up)
     inpaint(g, P, 793, 480, 72, 46);
-    text(g, String(L.to), 829, 504, { size: 46, align: 'center', weight: 900, col: '#ffe9a8', stroke: '#3a2a10', sw: 5 });
+    text(g, String(cur ? cur.to : profile.level), 829, 504, { size: 46, align: 'center', weight: 900, col: '#ffe9a8', stroke: '#3a2a10', sw: 5 });
+    if (playerUp) text(g, `PLAYER LEVEL ${lastLevelUp.from} → ${lastLevelUp.to}`, 829, 600, { size: 20, align: 'center', weight: 800, col: '#ffe08a', stroke: '#02060f', sw: 4 });
     // no skill is unlocked by levelling up: the panel is covered
     inpaint(g, P, 1052, 100, 298, 340);
-    // real stat gains of that hero (class included)
-    const cls = profile.cls?.[L.hero] ?? CLASSES[L.hero];
-    const before = heroStats(L.hero, L.heroFrom, cls);
-    const after = heroStats(L.hero, L.heroTo, cls);
-    LV_STATS.forEach(([i, name], row) => {
-      const y = 527 + row * 57.5;
-      label(g, P, 1108, y - 13, 128, 26, 1240, y, `${name} ${after[i]}`, { size: 18, weight: 800, col: '#dff4ff' });
-      label(g, P, 1238, y - 13, 56, 26, 1236, y - 16, `+${after[i] - before[i]}`, { size: 20, align: 'right', weight: 800, col: '#aaff7a' });
-      bar(g, 1111, y + 17, 182, 12, Math.min(1, after[i] / 150), row === 0 ? ['#d8901a', '#ffd24a'] : row === 1 ? ['#1a9fd0', '#3fe6ff'] : ['#1a9fd0', '#3fe6ff'], { back: '#0a1430' });
-    });
-    text(g, `${NAMES[L.hero]}  Lv ${L.heroFrom} → ${L.heroTo}`, 1200, 438, { size: 22, align: 'center', weight: 800, col: '#9fd8ff', stroke: '#02060f', sw: 3 });
+    if (cur) {
+      // real stat gains of that hero (class included)
+      const cls = profile.cls?.[el] ?? CLASSES[el];
+      const before = heroStats(el, cur.from, cls);
+      const after = heroStats(el, cur.to, cls);
+      LV_STATS.forEach(([i, name], row) => {
+        const y = 527 + row * 57.5;
+        label(g, P, 1108, y - 13, 128, 26, 1240, y, `${name} ${after[i]}`, { size: 18, weight: 800, col: '#dff4ff' });
+        label(g, P, 1238, y - 13, 56, 26, 1236, y - 16, `+${after[i] - before[i]}`, { size: 20, align: 'right', weight: 800, col: '#aaff7a' });
+        bar(g, 1111, y + 17, 182, 12, Math.min(1, after[i] / 150), row === 0 ? ['#d8901a', '#ffd24a'] : ['#1a9fd0', '#3fe6ff'], { back: '#0a1430' });
+      });
+      text(g, `${NAMES[el]}  Lv ${cur.from} → ${cur.to}`, 1200, 438, { size: 22, align: 'center', weight: 800, col: '#9fd8ff', stroke: '#02060f', sw: 3 });
+      if (list.length > 1) text(g, `HERO ${luAt + 1} OF ${list.length}`, 1200, 410, { size: 16, align: 'center', weight: 800, col: '#ffd24a', stroke: '#02060f', sw: 3 });
+    } else {
+      // only the player levelled up (a quest or the Daily Streak): no hero fought, so no hero stats changed
+      inpaint(g, P, 1056, 456, 292, 246);
+      text(g, 'HEROES GROW', 1200, 540, { size: 26, align: 'center', weight: 900, col: '#9fd8ff', stroke: '#02060f', sw: 3 });
+      text(g, 'when they fight in a match', 1200, 576, { size: 18, align: 'center', weight: 700, col: '#cfe4ff' });
+    }
     topBar(g, P, { xp: [104, 29, 170, 24], streak: [958, 22, 134, 28], coins: [1168, 22, 100, 28] });
-    drawSpots(g, [S(694, 629, 269, 66, go('lobby')), S(0, 0, W, H, go('lobby'))]);
+    drawSpots(g, [S(694, 629, 269, 66, luNext), S(0, 0, W, H, luNext)]);
     drawToast(g);
   },
 };
@@ -141,6 +160,14 @@ function resume(menu: boolean): void {
   view = 'settings';
   nav.go(back === 'settings' || back === 'pause' ? 'lobby' : back);
 }
+/** starts the paused match again from round 1 (nothing is paid or counted for the match that was left) */
+function restart(): void {
+  if (nav.match.net) return say('An online match cannot be restarted');
+  view = 'settings';
+  resumeFlags.fight = false;
+  resumeFlags.zombie = false;
+  nav.go(nav.back === 'zombie' ? 'zombie' : 'fight');
+}
 function quit(): void {
   view = 'settings';
   nav.go('lobby');
@@ -151,8 +178,10 @@ const setVol = (k: 'music' | 'sfx', x: number) => {
 };
 const pauseSpots = (menu: boolean): Spot[] => [
   S(213, 288, 306, 81, () => resume(menu)),
-  S(215, 390, 304, 70, () => (view = 'controls'), { on: () => view === 'controls' }),
-  S(215, 485, 304, 72, () => (view = 'settings'), { on: () => view === 'settings' }),
+  // CONTROLS opens the key table and closes it again (the settings stay on the right otherwise)
+  S(215, 390, 304, 70, () => (view = view === 'controls' ? 'settings' : 'controls'), { on: () => view === 'controls' }),
+  // in a match the third button restarts it; from the lobby gear it is SETTINGS
+  inFight(menu) ? S(215, 485, 304, 72, restart) : S(215, 485, 304, 72, () => (view = 'settings'), { on: () => view === 'settings' }),
   S(215, 582, 304, 71, quit),
   ...(view === 'settings'
     ? [
@@ -236,6 +265,10 @@ function pausePage(menu: boolean): Page {
         text(g, 'BACK', 367, 331, { size: 40, align: 'center', weight: 900, col: '#ffe08a', stroke: '#3a2400', sw: 4 });
         inpaint(g, P, 244, 596, 246, 50);
         text(g, 'LOBBY', 367, 622, { size: 40, align: 'center', weight: 900, col: '#ffb0a8', stroke: '#3a0a08', sw: 4 });
+      }
+      if (fight) {
+        inpaint(g, P, 262, 498, 210, 48);
+        text(g, 'RESTART', 367, 523, { size: 40, align: 'center', weight: 900, col: '#c8fbff', stroke: '#02202a', sw: 4 });
       }
       if (view === 'settings') {
         // cover the painted knobs and the painted selected option before drawing the live ones

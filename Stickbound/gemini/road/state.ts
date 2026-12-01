@@ -3,6 +3,7 @@
  * the fight screens read the same value); the rest (titles, the chosen ending, story already seen, the fight in
  * progress) is kept under its own key until this is merged into gemini/screens/save.ts.
  */
+import { myHeroes, nav } from '../screens/nav';
 import { addXp, profile, save, type El } from '../screens/save';
 import { CHAMPIONS, ENDINGS, TOTAL, districtOf, elementOf, rewardFor, type Champion, type District, type Ending, type Reward } from './data';
 
@@ -72,7 +73,7 @@ export function settle(winner: 1 | 2): Outcome | null {
   profile.road = first ? p.before + 1 : p.before;
   let levelUp = false;
   if (bonus.coins) profile.coins += bonus.coins;
-  if (bonus.xp) levelUp = addXp(bonus.xp);
+  if (bonus.xp) levelUp = addXp(bonus.xp, myHeroes(nav.match));
   if (bonus.chest) {
     if (!profile.owned.includes(bonus.chest.cosmetic.id)) profile.owned.push(bonus.chest.cosmetic.id);
     if (c.index < 40 && !road.titles.includes(bonus.chest.title)) {

@@ -61,7 +61,7 @@ export interface NetLink {
   overlay(g: G, t: number): void;
 }
 /** first element after `from` in the element order (skipping `step - 1`) that is not in `avoid` */
-function pickEl(from: El, step: number, avoid: El[]): El {
+export function pickEl(from: El, step: number, avoid: El[]): El {
   const i = ELS.indexOf(from);
   for (let k = 0; k < ELS.length; k++) {
     const e = ELS[(i + step + k) % ELS.length];
@@ -82,6 +82,15 @@ export function matesOf(m: Match): [El | null, El | null] {
   if (!a && !solo) a = pickEl(m.p1, 1, [m.p1, m.p2]);
   const b: El | null = solo ? null : pickEl(m.p2, 3, [m.p1, m.p2, ...(a ? [a] : [])]);
   return [a, b];
+}
+/** the player's own heroes in a match (leader and tag partner): only these earn hero XP and level up */
+export function myHeroes(m: Match): El[] {
+  if (m.net) {
+    const s = m.net.squads[m.net.side - 1];
+    return [s.lead, s.mate].filter((e) => profile.heroes.includes(e));
+  }
+  const [a] = matesOf(m);
+  return [m.p1, ...(a ? [a] : [])].filter((e) => profile.heroes.includes(e));
 }
 export interface Result {
   winner: 1 | 2;

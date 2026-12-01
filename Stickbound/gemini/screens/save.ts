@@ -35,6 +35,10 @@ export interface Profile {
   equipped: Record<string, string>;
   squad: El[];
   heroLv: Record<El, number>;
+  /** hero XP toward each hero's next level: only heroes that fought in a match earn it */
+  heroXp: Record<El, number>;
+  /** heroes the player owns: the starter and the partner are free, the others are unlocked with coins */
+  heroes: El[];
   /** class the player chose for each hero on the roster (unset: the hero's own class) */
   cls: Partial<Record<El, string>>;
   music: number;
@@ -69,6 +73,8 @@ const fresh = (): Profile => ({
   equipped: {},
   squad: [],
   heroLv: { fire: 1, water: 1, ice: 1, lightning: 1, wind: 1, earth: 1, leaf: 1, light: 1, gravity: 1, time: 1 },
+  heroXp: { fire: 0, water: 0, ice: 0, lightning: 0, wind: 0, earth: 0, leaf: 0, light: 0, gravity: 0, time: 0 },
+  heroes: [],
   cls: {},
   music: 0.8,
   sfx: 0.9,
@@ -81,7 +87,13 @@ const fresh = (): Profile => ({
 export const profile: Profile = (() => {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...fresh(), ...(JSON.parse(raw) as Partial<Profile>) };
+    if (raw) {
+      const p = { ...fresh(), ...(JSON.parse(raw) as Partial<Profile>) };
+      p.heroXp = { ...fresh().heroXp, ...p.heroXp };
+      // older saves: the heroes already in the squad are owned
+      if (!p.heroes.length && p.registered) p.heroes = [...new Set([p.hero, ...(p.partner ? [p.partner] : []), ...p.squad])];
+      return p;
+    }
   } catch {
     /* fresh profile */
   }
@@ -205,25 +217,68 @@ export function dailyClaim(): { ok: boolean; coins: number; xp: number; day: num
   const levelUp = r.xp > 0 ? addXp(r.xp) : (save(), false);
   return { ok: true, coins: r.coins, xp: r.xp, day: s.today, levelUp };
 }
-/** XP needed for the next level */
+/** XP needed for the next player level */
 export const xpNeed = (lv: number) => 800 + lv * 40;
-/** adds XP; returns true when the player levelled up */
-/** the last level-up, for the Level Up page: the player level and the hero that grew with it */
-export const lastLevelUp = { from: 1, to: 1, hero: 'fire' as El, heroFrom: 1, heroTo: 1 };
-export function addXp(n: number): boolean {
-  profile.xp += n;
-  let up = false;
+/** hero XP needed for a hero's next level; heroes stop at HERO_MAX */
+export const heroNeed = (lv: number) => 1000 + lv * 80;
+export const HERO_MAX = 50;
+/** one hero that grew in the last level-up */
+export interface HeroGrowth {
+  hero: El;
+  from: number;
+  to: number;
+}
+/** the last level-up, for the Level Up page: the player level and each hero from the match that levelled up */
+export const lastLevelUp: { from: number; to: number; heroes: HeroGrowth[] } = { from: 1, to: 1, heroes: [] };
+/**
+ * Adds XP. The player always gets it; each hero in `heroes` (the ones that fought in the match) gets the same as
+ * hero XP, and only those heroes level up. Quests and the Daily Streak pass no heroes. Returns true when the player
+ * or one of those heroes levelled up.
+ */
+export function addXp(n: number, heroes: El[] = []): boolean {
   const from = profile.level;
-  const heroFrom = profile.heroLv[profile.hero] ?? 1;
+  profile.xp += n;
   while (profile.xp >= xpNeed(profile.level)) {
     profile.xp -= xpNeed(profile.level);
     profile.level++;
-    profile.heroLv[profile.hero] = (profile.heroLv[profile.hero] ?? 1) + 1;
-    up = true;
   }
-  if (up) Object.assign(lastLevelUp, { from, to: profile.level, hero: profile.hero, heroFrom, heroTo: profile.heroLv[profile.hero] ?? 1 });
+  const grown: HeroGrowth[] = [];
+  for (const el of [...new Set(heroes)]) {
+    const lv0 = profile.heroLv[el] ?? 1;
+    let lv = lv0;
+    let xp = (profile.heroXp[el] ?? 0) + n;
+    while (lv < HERO_MAX && xp >= heroNeed(lv)) {
+      xp -= heroNeed(lv);
+      lv++;
+    }
+    profile.heroLv[el] = lv;
+    profile.heroXp[el] = lv >= HERO_MAX ? 0 : xp;
+    if (lv > lv0) grown.push({ hero: el, from: lv0, to: lv });
+  }
+  const up = profile.level > from || grown.length > 0;
+  if (up) Object.assign(lastLevelUp, { from, to: profile.level, heroes: grown });
   save();
   return up;
+}
+
+// ---------------------------------------------------------------- hero unlocks (coins only, no real money)
+/** coins to unlock a hero; the first hero and the partner are picked free during the first steps */
+export const HERO_PRICE: Record<El, number> = {
+  fire: 1500, water: 1500, ice: 1500, earth: 1500, wind: 1500, leaf: 1500, lightning: 2000, light: 2500, gravity: 2500, time: 2500,
+};
+export const ownsHero = (el: El): boolean => profile.heroes.includes(el);
+/** gives a hero for free (the starter and partner picks) */
+export function grantHero(el: El): void {
+  if (!ownsHero(el)) profile.heroes.push(el);
+  save();
+}
+/** spends coins on a hero; returns false when the player cannot afford it or already owns it */
+export function buyHero(el: El): boolean {
+  if (ownsHero(el) || profile.coins < HERO_PRICE[el]) return false;
+  profile.coins -= HERO_PRICE[el];
+  profile.heroes.push(el);
+  save();
+  return true;
 }
 export const TIERS = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'champion'] as const;
 export type Tier = (typeof TIERS)[number];
