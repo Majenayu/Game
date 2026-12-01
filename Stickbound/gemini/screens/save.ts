@@ -208,15 +208,20 @@ export function dailyClaim(): { ok: boolean; coins: number; xp: number; day: num
 /** XP needed for the next level */
 export const xpNeed = (lv: number) => 800 + lv * 40;
 /** adds XP; returns true when the player levelled up */
+/** the last level-up, for the Level Up page: the player level and the hero that grew with it */
+export const lastLevelUp = { from: 1, to: 1, hero: 'fire' as El, heroFrom: 1, heroTo: 1 };
 export function addXp(n: number): boolean {
   profile.xp += n;
   let up = false;
+  const from = profile.level;
+  const heroFrom = profile.heroLv[profile.hero] ?? 1;
   while (profile.xp >= xpNeed(profile.level)) {
     profile.xp -= xpNeed(profile.level);
     profile.level++;
     profile.heroLv[profile.hero] = (profile.heroLv[profile.hero] ?? 1) + 1;
     up = true;
   }
+  if (up) Object.assign(lastLevelUp, { from, to: profile.level, hero: profile.hero, heroFrom, heroTo: profile.heroLv[profile.hero] ?? 1 });
   save();
   return up;
 }

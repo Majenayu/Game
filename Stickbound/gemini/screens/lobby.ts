@@ -23,7 +23,7 @@ import { C, H, W, bar, chamfer, rrect, text, type G } from './ui';
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const veils = new Map<string, HTMLCanvasElement>();
 /** soft blur over a painted hero, so the player's own hero can stand in its place */
-function veil(g: G, name: string, cx: number, cy: number, rx: number, ry: number): void {
+export function veil(g: G, name: string, cx: number, cy: number, rx: number, ry: number): void {
   const key = `${name}:${cx}:${cy}:${rx}:${ry}`;
   let c = veils.get(key);
   const im = ref(name);
@@ -53,13 +53,13 @@ function veil(g: G, name: string, cx: number, cy: number, rx: number, ry: number
   g.drawImage(c, cx - rx, cy - ry);
 }
 /** one of the player's heroes standing on a picture */
-function stand(g: G, el: El, x: number, feet: number, scale: number, t: number, kind: Still = 'fight', facing: 1 | -1 = 1): void {
+export function stand(g: G, el: El, x: number, feet: number, scale: number, t: number, kind: Still = 'fight', facing: 1 | -1 = 1): void {
   const { pose, face } = stillPose(el, kind, t);
   heroShadow(g, x, feet, scale, 0.3);
   drawHero(g, el, { pose, face, x, feet, scale, facing, t, aura: 0.55 });
 }
 /** text on a patch of the picture's own colour */
-function label(g: G, pic: string, x: number, y: number, w: number, h: number, sx: number, sy: number, s: string, o: Parameters<typeof text>[4] = {}): void {
+export function label(g: G, pic: string, x: number, y: number, w: number, h: number, sx: number, sy: number, s: string, o: Parameters<typeof text>[4] = {}): void {
   patch(g, pic, x, y, w, h, sx, sy);
   const al = o.align ?? 'left';
   const tx = al === 'center' ? x + w / 2 : al === 'right' ? x + w - 2 : x + 2;
@@ -321,7 +321,7 @@ function hexA(hex: string, a: number): string {
 }
 /** fills a box by blending, row by row, the picture's colours just left and right of it */
 const fills = new Map<string, HTMLCanvasElement>();
-function inpaint(g: G, P: string, x: number, y: number, w: number, h: number): void {
+export function inpaint(g: G, P: string, x: number, y: number, w: number, h: number): void {
   const key = `${P}:${x}:${y}:${w}:${h}`;
   let c = fills.get(key);
   if (!c && ref(P)) {
@@ -581,7 +581,7 @@ function xpExtras(g: G, cx: number, cy: number, dx: number, dy: number, dw: numb
     }
   }
 }
-function topBar(g: G, P: string, b: Bar): void {
+export function topBar(g: G, P: string, b: Bar): void {
   if (b.xp) {
     const [x, y, w, h] = b.xp;
     const need = xpNeed(profile.level);

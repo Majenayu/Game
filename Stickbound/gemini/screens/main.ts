@@ -8,6 +8,7 @@ import { nav, pages, type PageName } from './nav';
 import './play';
 import './refs';
 import './lobby';
+import './results';
 import { profile } from './save';
 import { H, W, click, input } from './ui';
 import { installRoad } from '../road/road';
