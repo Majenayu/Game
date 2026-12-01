@@ -229,7 +229,12 @@ export interface HeroGrowth {
   to: number;
 }
 /** the last level-up, for the Level Up page: the player level and each hero from the match that levelled up */
-export const lastLevelUp: { from: number; to: number; heroes: HeroGrowth[] } = { from: 1, to: 1, heroes: [] };
+/** `pending` stays true until the Level Up page has been shown (main.ts shows it before the next page) */
+export const lastLevelUp: { from: number; to: number; heroes: HeroGrowth[]; pending: boolean } = { from: 1, to: 1, heroes: [], pending: false };
+/** a hero's XP toward the next level as 0..1 (1 at HERO_MAX) and as "x / y XP" */
+export const heroXpFrac = (el: El): number => ((profile.heroLv[el] ?? 1) >= HERO_MAX ? 1 : (profile.heroXp[el] ?? 0) / heroNeed(profile.heroLv[el] ?? 1));
+export const heroXpText = (el: El): string =>
+  (profile.heroLv[el] ?? 1) >= HERO_MAX ? 'MAX' : `${Math.floor(profile.heroXp[el] ?? 0).toLocaleString('en-US')} / ${heroNeed(profile.heroLv[el] ?? 1).toLocaleString('en-US')} XP`;
 /**
  * Adds XP. The player always gets it; each hero in `heroes` (the ones that fought in the match) gets the same as
  * hero XP, and only those heroes level up. Quests and the Daily Streak pass no heroes. Returns true when the player
@@ -256,7 +261,15 @@ export function addXp(n: number, heroes: El[] = []): boolean {
     if (lv > lv0) grown.push({ hero: el, from: lv0, to: lv });
   }
   const up = profile.level > from || grown.length > 0;
-  if (up) Object.assign(lastLevelUp, { from, to: profile.level, heroes: grown });
+  if (up && lastLevelUp.pending) {
+    // not shown yet (two rewards in a row): add this one to it
+    lastLevelUp.to = profile.level;
+    for (const gr of grown) {
+      const had = lastLevelUp.heroes.find((h) => h.hero === gr.hero);
+      if (had) had.to = gr.to;
+      else lastLevelUp.heroes.push(gr);
+    }
+  } else if (up) Object.assign(lastLevelUp, { from, to: profile.level, heroes: grown, pending: true });
   save();
   return up;
 }

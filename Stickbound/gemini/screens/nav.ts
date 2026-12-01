@@ -110,5 +110,7 @@ export const nav = {
   snapshot: null as HTMLCanvasElement | null,
   /** page to return to from pause or settings */
   back: 'lobby' as PageName,
+  /** page the Level Up page continues to (the page that was asked for when a level-up was waiting) */
+  afterLevelUp: 'lobby' as PageName,
   go: (_name: PageName): void => undefined,
 };

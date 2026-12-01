@@ -15,7 +15,7 @@ import { arenaPicture, colourAt, loadArenaPicture, patch } from './hudref';
 import { Hero, TYPE_CHART, TYPE_STRONG, TYPE_WEAK, drawEffects, drawFloaters, makeWorld, noKeys, stepWorld, typeEdge, weakTo, type World } from './fight';
 import { matesOf, nav, pages, type Match } from './nav';
 import { S, drawPicture, drawSpots, drawToast, go, loadRef, ref, say, topRight, type Spot } from './refs';
-import { ELS, HERO_PRICE, STREAK_REWARDS, buyHero, claimQuest, grantHero, ownsHero, dailyClaim, profile, questProgress, questReady, questsToClaim, save, streakState, tierOf, todaysQuests, xpNeed, type El, type QuestDef } from './save';
+import { ELS, HERO_PRICE, STREAK_REWARDS, buyHero, claimQuest, grantHero, ownsHero, dailyClaim, profile, questProgress, questReady, questsToClaim, save, streakState, tierOf, todaysQuests, xpNeed, heroXpFrac, heroXpText, type El, type QuestDef } from './save';
 import { cyanButton, goldButton, hover, neon, panel, region, ring } from './ui';
 import { C, H, W, bar, chamfer, rrect, text, type G } from './ui';
 
@@ -223,7 +223,7 @@ const viewOnly = () => !starterMode() && !partnerMode() && !!profile.partner;
 const inSquad = (el: El) => el === profile.hero || el === profile.partner;
 const locked = (el: El) => viewOnly() && !ownsHero(el);
 /** a hero's type matchups, in words */
-const typeLine = (el: El) => `Strong vs ${TYPE_CHART[el].map((e) => NAMES[e]).join(', ')} · Weak vs ${weakTo(el).map((e) => NAMES[e]).join(', ')}`;
+const typeLine = (el: El) => `Strong vs ${TYPE_CHART[el].map(cap).join(', ')} · Weak vs ${weakTo(el).map(cap).join(', ')}`;
 /** the hero waiting for a second tap on UNLOCK (a purchase always takes two taps) */
 let buying: El | null = null;
 /** what the button under the stage does for the picked hero */
@@ -366,6 +366,13 @@ function card(g: G, x: number, y: number, el: El, t: number, i: number): void {
       }
     }
     if (shut) lock(g, ix + iw - 16, iy + 18, 12);
+    // owned heroes: a thin hero XP bar along the foot of the card
+    else {
+      g.fillStyle = 'rgba(2,6,15,0.9)';
+      g.fillRect(ix, iy + ih - 5, iw, 5);
+      g.fillStyle = heroXpFrac(el) >= 1 ? '#ffd24a' : '#4affa0';
+      g.fillRect(ix, iy + ih - 5, iw * heroXpFrac(el), 5);
+    }
   }
   g.restore();
   elementIcon(g, el, x + 24, y + 26, 13);
@@ -503,6 +510,12 @@ function stageShow(el: El, tick = false): { w: World; h: Hero } {
   patch(g, P, 1010, 168, 300, 26, 1320, 180);
   text(g, 'CLASS:', 1013, 181, { size: 21, col: '#dff4ff' });
   text(g, classOf(pick).toUpperCase(), 1093, 181, { size: 21, col: '#ffc93a' });
+  // the hero's XP toward the next level (owned heroes only)
+  if (!locked(pick)) {
+    text(g, `HERO Lv ${heroLv(pick)}`, 1322, 134, { size: 16, align: 'right', weight: 800, col: '#ffe08a' });
+    bar(g, 1172, 146, 150, 9, heroXpFrac(pick), ['#1aa86a', '#7affb0'], { back: '#0a1430' });
+    text(g, heroXpText(pick), 1322, 181, { size: 14, align: 'right', weight: 800, col: '#bff5d8' });
+  }
   patch(g, P, 1006, 206, 320, 44, 1003, 228);
   CLASS_LIST.forEach((c, i) => {
     const x = 1009 + i * 104;
@@ -549,7 +562,7 @@ function stageShow(el: El, tick = false): { w: World; h: Hero } {
   };
   const lead = starterMode() ? pick : profile.hero;
   slot(995, lead, `Lv ${heroLv(lead)}`);
-  slot(1110, starterMode() ? null : partnerMode() ? (pick === profile.hero ? null : pick) : profile.partner, partnerMode() ? NAMES[pick] : profile.partner ? NAMES[profile.partner] : '');
+  slot(1110, starterMode() ? null : partnerMode() ? (pick === profile.hero ? null : pick) : profile.partner, partnerMode() ? NAMES[pick] : profile.partner ? `Lv ${heroLv(profile.partner)}` : '');
   patch(g, P, 1228, 616, 102, 104, 1232, 612);
   // SELECT: works in the starter and partner steps; afterwards the roster is view only
   if (viewOnly()) {

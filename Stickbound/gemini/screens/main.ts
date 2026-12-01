@@ -9,7 +9,7 @@ import './play';
 import { say } from './refs';
 import './lobby';
 import './results';
-import { profile } from './save';
+import { lastLevelUp, profile } from './save';
 import { H, W, click, input } from './ui';
 import { installRoad } from '../road/road';
 import { installRanked } from '../ranked/ranked';
@@ -41,7 +41,14 @@ resize();
 let current: PageName = 'title';
 let ready = false;
 let t = 0;
+// pages a waiting level-up does not interrupt: the match itself, its result page, pause and settings
+const LEVEL_UP_WAITS = new Set<PageName>(['fight', 'zombie', 'victory', 'levelup', 'pause', 'settings']);
 nav.go = (name: PageName) => {
+  // a level-up (player or hero) that has not been shown yet is shown first, whatever button left the result page
+  if (lastLevelUp.pending && profile.registered && !LEVEL_UP_WAITS.has(name)) {
+    nav.afterLevelUp = name;
+    name = 'levelup';
+  } else if (name === 'levelup' && nav.name !== 'levelup') nav.afterLevelUp = 'lobby';
   const page = pages[name];
   if (!page) return;
   ready = false;

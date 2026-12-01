@@ -9,9 +9,9 @@ import { elementCoin } from './art';
 import { CLASSES, NAMES, heroStats } from './heroes';
 import { icon, loadIcons } from './icons';
 import { inpaint, label, stand, topBar, veil } from './lobby';
-import { nav, pages, type Page } from './nav';
+import { myHeroes, nav, pages, type Page } from './nav';
 import { S, drawPicture, drawSpots, drawToast, go, loadRef, resumeFlags, say, topRight, type Spot } from './refs';
-import { lastLevelUp, profile, questsToClaim, save, tierOf, todaysQuests, xpNeed } from './save';
+import { heroXpFrac, heroXpText, lastLevelUp, profile, questsToClaim, save, tierOf, todaysQuests, xpNeed } from './save';
 import { C, H, W, bar, chamfer, input, neon, text, type G } from './ui';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -51,6 +51,15 @@ pages.victory = {
     stand(g, profile.hero, 362, 584, 0.92, t, won ? 'victory' : 'idle');
     label(g, P, 300, 613, 166, 31, 306, 642, `${profile.name || NAMES[profile.hero]} - Lv ${heroLv()}`, { size: 22, max: 160 });
     elementCoin(g, profile.hero, 272, 628, 19);
+    // hero XP of the heroes that fought (they are the only ones that earn it)
+    if (r.score === undefined) {
+      myHeroes(nav.match).forEach((el, i) => {
+        const y = 660 + i * 26;
+        elementCoin(g, el, 262, y + 4, 10);
+        bar(g, 278, y, 150, 9, heroXpFrac(el), ['#1aa86a', '#7affb0'], { back: '#0a1430' });
+        text(g, `Lv ${profile.heroLv[el] ?? 1}`, 436, y + 5, { size: 15, weight: 800, col: '#ffe08a', stroke: '#02060f', sw: 3 });
+      });
+    }
     // XP, level up, coins
     inpaint(g, P, 1040, 204, 142, 34);
     text(g, `+${fmt(r.xp)} XP`, 1178, 221, { size: 26, align: 'right', col: '#ffe9a8', weight: 800, stroke: '#2a1400', sw: 3 });
@@ -89,13 +98,16 @@ const LV_STATS: Array<[number, string]> = [
 let luAt = 0;
 function luNext(): void {
   if (luAt < lastLevelUp.heroes.length - 1) luAt++;
-  else nav.go('lobby');
+  else nav.go(nav.afterLevelUp);
 }
 pages.levelup = {
   title: 'Level Up',
   heroes: () => [profile.hero, ...lastLevelUp.heroes.map((h) => h.hero)],
   load: () => Promise.all([loadRef('level-up-popup'), loadIcons()]).then(() => undefined),
-  enter: () => (luAt = 0),
+  enter() {
+    luAt = 0;
+    lastLevelUp.pending = false;
+  },
   key: (e) => (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space' ? luNext() : undefined),
   draw(g, t) {
     const P = 'level-up-popup';
@@ -124,8 +136,11 @@ pages.levelup = {
         label(g, P, 1238, y - 13, 56, 26, 1236, y - 16, `+${after[i] - before[i]}`, { size: 20, align: 'right', weight: 800, col: '#aaff7a' });
         bar(g, 1111, y + 17, 182, 12, Math.min(1, after[i] / 150), row === 0 ? ['#d8901a', '#ffd24a'] : ['#1a9fd0', '#3fe6ff'], { back: '#0a1430' });
       });
-      text(g, `${NAMES[el]}  Lv ${cur.from} → ${cur.to}`, 1200, 438, { size: 22, align: 'center', weight: 800, col: '#9fd8ff', stroke: '#02060f', sw: 3 });
-      if (list.length > 1) text(g, `HERO ${luAt + 1} OF ${list.length}`, 1200, 410, { size: 16, align: 'center', weight: 800, col: '#ffd24a', stroke: '#02060f', sw: 3 });
+      text(g, `${NAMES[el]}  Lv ${cur.from} → ${cur.to}`, 1200, 412, { size: 22, align: 'center', weight: 800, col: '#9fd8ff', stroke: '#02060f', sw: 3 });
+      // the hero's XP toward the next level, after this match
+      bar(g, 1110, 427, 180, 10, heroXpFrac(el), ['#1aa86a', '#7affb0'], { back: '#0a1430' });
+      text(g, `HERO XP  ${heroXpText(el)}`, 1200, 447, { size: 14, align: 'center', weight: 800, col: '#bff5d8', stroke: '#02060f', sw: 3 });
+      if (list.length > 1) text(g, `HERO ${luAt + 1} OF ${list.length}`, 1200, 388, { size: 16, align: 'center', weight: 800, col: '#ffd24a', stroke: '#02060f', sw: 3 });
     } else {
       // only the player levelled up (a quest or the Daily Streak): no hero fought, so no hero stats changed
       inpaint(g, P, 1056, 456, 292, 246);
